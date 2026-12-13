@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Kaldi × Vahag AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Noto+Sans+Armenian:wght@400;600;800&family=Noto+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1f6b45;--g2:#2f8f5f;--r:#d23b2a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#000;color:#fff;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;font:16px/1.4 "Noto Sans Armenian","Noto Sans",system-ui,sans-serif}
+button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;color:inherit}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#stage{position:fixed;inset:0}
+#vah{position:absolute;left:0;top:0;transform-origin:50% 100%;pointer-events:none;will-change:transform;display:none}
+#vah canvas{display:block;width:100%;height:100%}
+#shadow{position:absolute;left:50%;bottom:-3%;width:70%;height:6%;translate:-50% 50%;background:radial-gradient(closest-side,rgba(0,0,0,.45),transparent);z-index:-1}
+.hud{position:fixed;left:14px;right:84px;top:calc(12px + env(safe-area-inset-top));display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-shadow:0 1px 2px #000;z-index:5}
+.meter{flex:1;height:12px;border-radius:99px;background:rgba(0,0,0,.45);border:1.5px solid rgba(255,255,255,.5);overflow:hidden}
+.meter i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#d23b2a,#e9a23b 40%,#4fe39a 75%);transition:width .3s}
+.rail{position:fixed;right:10px;bottom:calc(14% + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;z-index:5}
+.rail button{width:60px;border:0;background:none;display:grid;justify-items:center;gap:3px;font-size:11px;font-weight:700;padding:0;text-shadow:0 1px 2px #000}
+.rail svg{width:54px;height:54px;border-radius:50%;background:rgba(10,12,11,.6);border:2px solid rgba(255,255,255,.45);padding:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .15s}
+.rail button:active svg{transform:scale(.88);background:var(--g2)}
+.tools{position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:8px;z-index:5}
+.tools button{border:0;border-radius:99px;min-height:44px;padding:0 14px;background:rgba(10,12,11,.6);font-size:13px;font-weight:700;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.combo{position:fixed;left:16px;top:38%;font-family:Oswald;font-weight:700;font-size:28px;color:#ffd34d;text-shadow:0 2px 0 #000;opacity:0;transition:opacity .2s;transform:rotate(-8deg);z-index:5}
+.combo.on{opacity:1}
+.hint{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));translate:-50% 0;z-index:6;background:rgba(0,0,0,.6);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
+.hint[hidden]{display:block;opacity:0;pointer-events:none}
+.aim{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border:3px solid #4fe39a;border-radius:50%;pointer-events:none;opacity:0;z-index:4}
+.aim.go{animation:aim .6s ease-out}@keyframes aim{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.4)}}
+.ov{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;pointer-events:none;transition:opacity .3s}
+.ov.on{opacity:1;pointer-events:auto}
+.start{background:radial-gradient(110% 60% at 50% 30%,#1d4a33,#0b0f0d 70%);justify-content:center;align-items:center;gap:18px;padding:28px;text-align:center}
+.start h1{font-family:Oswald;font-size:40px;line-height:1.05}
+.start p{color:#cfe3d6;max-width:30ch}
+.cta{border:0;border-radius:16px;min-height:56px;padding:0 22px;font-weight:800;font-size:17px;background:var(--g2);width:100%;max-width:340px;display:grid;place-items:center;text-decoration:none;color:#fff}
+.cta:disabled{opacity:.6}
+.lang{display:flex;border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:3px}
+.lang button{border:0;background:none;min-height:40px;padding:0 16px;border-radius:999px;font-weight:600}
+.lang button[aria-pressed=true]{background:var(--g);}
+.err{color:#ffb4a8;font-size:14px;max-width:32ch}
+.sheet{background:rgba(0,0,0,.45)}
+.sheet .in{background:#f4f1ea;color:#111;border-radius:26px 26px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));display:grid;gap:12px;text-align:center;transform:translateY(40px);transition:transform .35s}
+.ov.on .in{transform:none}
+.sheet h3{font-family:Oswald;font-size:28px;color:var(--g)}
+.sheet code{font:700 22px Oswald,monospace;letter-spacing:2px;background:#111412;color:#4fe39a;border-radius:10px;padding:6px 14px;justify-self:center}
+.sheet img{width:100%;max-height:55vh;object-fit:contain;border-radius:14px;background:#000}
+.ghost{background:none;border:0;color:var(--g);font-weight:700;min-height:44px;text-decoration:underline}
+.flash{position:fixed;inset:0;background:#fff;z-index:25;opacity:0;pointer-events:none}
+.flash.go{animation:fl .5s}@keyframes fl{0%{opacity:.95}100%{opacity:0}}
+.fist{position:fixed;left:50%;top:45%;z-index:22;width:130px;height:130px;margin:-65px 0 0 -65px;pointer-events:none;opacity:0}
+.fist.go{animation:fist .6s ease-in}@keyframes fist{0%{opacity:0;transform:scale(.2)}40%{opacity:1}100%{opacity:0;transform:scale(5)}}
+body.shake #stage{animation:shake .45s}@keyframes shake{20%{translate:-10px 4px}40%{translate:9px -5px}60%{translate:-7px 3px}80%{translate:5px -2px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<video id="cam" playsinline webkit-playsinline muted autoplay></video>
+<div id="stage"><div id="vah"><canvas id="gl" width="400" height="984"></canvas><div id="shadow"></div></div></div>
+<div class="aim" id="aim"></div>
+<div class="hud" id="hud" hidden><span data-t="energy"></span><div class="meter"><i id="meter"></i></div></div>
+<div class="hint" id="hint" hidden></div>
+<div class="combo" id="combo"></div>
+<div class="rail" id="rail" hidden>
+  <button data-a="coffee"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3c1 1 1 2 0 3M12 3c1 1 1 2 0 3"/></svg><span data-t="bCoffee"></span></button>
+  <button data-a="punch"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M6 11V7a3 3 0 0 1 3-3h6a4 4 0 0 1 4 4v4a6 6 0 0 1-6 6h-2l-1 3H7l-1-4z"/><path d="M6 11h6a2 2 0 0 0 0-4H9"/></svg><span data-t="bPunch"></span></button>
+  <button data-a="joke"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 14c2 3 6 3 8 0z" fill="#fff"/><path d="M8.5 9.5h1M14.5 9.5h1"/></svg><span data-t="bJoke"></span></button>
+  <button data-a="selfie"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-t="bSelfie"></span></button>
+</div>
+<div class="tools" id="tools" hidden><button id="replace" data-t="replace"></button><button id="track" data-t="trackOn"></button></div>
+<div class="flash" id="flash"></div>
+<svg class="fist" id="fist" viewBox="0 0 24 24"><path d="M6 11V7a3 3 0 0 1 3-3h6a4 4 0 0 1 4 4v4a6 6 0 0 1-6 6h-2l-1 3H7l-1-4z" fill="#d23b2a" stroke="#fff" stroke-width="1.2"/><text x="5.5" y="14" font-family="Oswald" font-weight="700" font-size="5" fill="#fff">POW</text></svg>
+
+<section class="ov start on" id="start">
+  <h1>Kaldi × Vahag</h1>
+  <p data-t="intro"></p>
+  <button class="cta" id="go" data-t="go"></button>
+  <p class="err" id="err" hidden></p>
+  <div class="lang" role="group" aria-label="Language"><button data-l="ru" aria-pressed="true">Рус</button><button data-l="hy" aria-pressed="false">Հայ</button><button data-l="en" aria-pressed="false">Eng</button></div>
+</section>
+<section class="ov sheet" id="prize"><div class="in"><h3 data-t="prizeT"></h3><p data-t="prizeP"></p><code id="code">KALDI-0000</code><a class="cta" style="background:#229ed9;max-width:none" href="https://t.me/" target="_blank" rel="noopener" data-t="tg"></a><button class="ghost" data-close data-t="back"></button></div></section>
+<section class="ov sheet" id="photo"><div class="in"><h3 data-t="photoT"></h3><img id="shot" alt=""><a class="cta" id="save" style="max-width:none" download="kaldi-vahag.jpg" data-t="save"></a><p style="font-size:13px;color:#555" data-t="saveHint"></p><button class="ghost" data-close data-t="back"></button></div></section>
+
+<script>
+{
+const T={
+ru:{intro:"Наведи камеру на банку Kaldi, нажми на её верх, и Ваге встанет на банку. Включи звук.",go:"Открыть камеру",loading:"Загружаем Ваге…",energy:"Энергия",bCoffee:"Кофе",bPunch:"Ударить",bJoke:"Скажи",bSelfie:"Фото",replace:"Переставить",trackOn:"Слежение: вкл",trackOff:"Слежение: выкл",tapCan:"Нажми на верх банки",pinch:"Двумя пальцами: размер. Одним: двигать",noCam:"Камера недоступна. Разреши доступ к камере в настройках браузера и обнови страницу.",prizeT:"Ты победил Ваге",prizeP:"Он сдался и отдаёт приз: бесплатная банка Kaldi",tg:"Забрать в Telegram",back:"Назад к Ваге",photoT:"Фото с Ваге",save:"Сохранить фото",saveHint:"Если не сохраняется: нажми на фото и удерживай"},
+hy:{intro:"Ուղղիր տեսախցիկը Kaldi-ի բանկային, սեղմիր նրա վերևին, և Վահագը կկանգնի բանկայի վրա։ Միացրու ձայնը։",go:"Բացել տեսախցիկը",loading:"Բեռնում ենք Վահագին…",energy:"Էներգիա",bCoffee:"Սուրճ",bPunch:"Խփել",bJoke:"Ասա",bSelfie:"Լուսանկար",replace:"Տեղափոխել",trackOn:"Հետևում՝ միաց.",trackOff:"Հետևում՝ անջ.",tapCan:"Սեղմիր բանկայի վերևին",pinch:"Երկու մատով՝ չափը, մեկով՝ տեղաշարժել",noCam:"Տեսախցիկը հասանելի չէ։ Թույլատրիր տեսախցիկը դիտարկիչի կարգավորումներում և թարմացրու էջը։",prizeT:"Դու հաղթեցիր Վահագին",prizeP:"Նա հանձնվեց և տալիս է նվեր՝ անվճար բանկա Kaldi",tg:"Ստանալ Telegram-ով",back:"Վերադառնալ Վահագի մոտ",photoT:"Լուսանկար Վահագի հետ",save:"Պահպանել լուսանկարը",saveHint:"Եթե չի պահպանվում՝ սեղմիր լուսանկարին և պահիր"},
+en:{intro:"Point the camera at a Kaldi can, tap the top of it, and Vahag will stand on the can. Turn the sound on.",go:"Open camera",loading:"Loading Vahag…",energy:"Energy",bCoffee:"Coffee",bPunch:"Punch",bJoke:"Talk",bSelfie:"Photo",replace:"Re-place",trackOn:"Tracking: on",trackOff:"Tracking: off",tapCan:"Tap the top of the can",pinch:"Two fingers: size. One finger: move",noCam:"The camera is not available. Allow camera access in your browser settings and reload the page.",prizeT:"You beat Vahag",prizeP:"He gave up and hands over a prize: a free can of Kaldi",tg:"Claim in Telegram",back:"Back to Vahag",photoT:"Photo with Vahag",save:"Save photo",saveHint:"If it doesn't save: press and hold the photo"}
+};
+const $=s=>document.querySelector(s);
+let L=(navigator.language||"").startsWith("hy")?"hy":(navigator.language||"").startsWith("ru")?"ru":"ru";
+function render(){const t=T[L];document.documentElement.lang=L;document.querySelectorAll("[data-t]").forEach(e=>{const v=t[e.dataset.t];if(typeof v==="string")e.textContent=v});document.querySelectorAll(".lang button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===L));$("#track").textContent=tracking?t.trackOn:t.trackOff}
+document.querySelectorAll(".lang button").forEach(b=>b.addEventListener("click",()=>{L=b.dataset.l;render()}));
+
+/* ---------- clips ---------- */
+const CL={idle:{loop:1,mute:1},hello:{},talk1:{},talk2:{},talk3:{},drinkA:{},drinkB:{},hyper:{},sleepy:{},sleep:{loop:1},wake:{},hitA:{},hitB:{},dodge:{},duck:{},block:{},counter:{},giveup:{}};
+const vids={};
+for(const k in CL){const v=document.createElement("video");v.src="clips/"+k+".mp4";v.preload="auto";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.loop=!!CL[k].loop;v.muted=true;v.addEventListener("ended",()=>onEnd(k));vids[k]=v}
+
+/* ---------- WebGL alpha video ---------- */
+const cv=$("#gl"),gl=cv.getContext("webgl",{premultipliedAlpha:true,alpha:true,preserveDrawingBuffer:true});
+let cur=null,pend=null;
+if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};const p=gl.createProgram();
+  gl.attachShader(p,sh(gl.VERTEX_SHADER,"attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}"));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 u;uniform sampler2D t;void main(){vec3 c=texture2D(t,vec2(u.x,u.y*.5)).rgb;float al=texture2D(t,vec2(u.x,.5+u.y*.5)).r;al=smoothstep(.06,.94,al);gl_FragColor=vec4(c*al,al);}"));
+  gl.linkProgram(p);gl.useProgram(p);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(p,"a");gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);gl.clearColor(0,0,0,0)}
+
+/* ---------- placement + tracking ---------- */
+const cam=$("#cam"),vah=$("#vah");
+let placed=false,px=0,py=0,ph=0,tracking=true; /* feet position (screen px) and figure height */
+const lc=document.createElement("canvas"),lx=lc.getContext("2d",{willReadFrequently:true});
+let LW=160,LH=0,tpl=null,tx=0,ty=0,lost=0,frameN=0;
+const P=12,R=12; /* half patch, search radius (low-res px) */
+function map(){const vw=cam.videoWidth,vh=cam.videoHeight,W=innerWidth,H=innerHeight,s=Math.max(W/vw,H/vh);return{s,ox:(W-vw*s)/2,oy:(H-vh*s)/2,k:LW/vw}}
+function toLow(x,y){const m=map();return[((x-m.ox)/m.s)*m.k,((y-m.oy)/m.s)*m.k]}
+function toScr(x,y){const m=map();return[x/m.k*m.s+m.ox,y/m.k*m.s+m.oy]}
+function grab(){if(!cam.videoWidth)return null;LH=Math.round(LW*cam.videoHeight/cam.videoWidth);if(lc.width!==LW||lc.height!==LH){lc.width=LW;lc.height=LH}lx.drawImage(cam,0,0,LW,LH);const d=lx.getImageData(0,0,LW,LH).data,g=new Uint8Array(LW*LH);for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return g}
+function cut(g,cx,cy){cx=Math.round(cx);cy=Math.round(cy);if(cx-P<0||cy-P<0||cx+P>=LW||cy+P>=LH)return null;const n=2*P+1,o=new Uint8Array(n*n);let m=0;for(let y=0;y<n;y++)for(let x=0;x<n;x++){const v=g[(cy-P+y)*LW+cx-P+x];o[y*n+x]=v;m+=v}o.mean=m/(n*n);return o}
+function search(g){const n=2*P+1;let best=1e18,bx=0,by=0;const cx=Math.round(tx),cy=Math.round(ty);let gm=0;
+  for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){const x0=cx+dx-P,y0=cy+dy-P;if(x0<0||y0<0||x0+n>=LW||y0+n>=LH)continue;
+    let mean=0;for(let y=0;y<n;y+=2)for(let x=0;x<n;x+=2)mean+=g[(y0+y)*LW+x0+x];mean/=Math.ceil(n/2)**2;const off=mean-tpl.mean;
+    let s=0;for(let y=0;y<n;y+=2){const r=(y0+y)*LW+x0;for(let x=0;x<n;x+=2){const d=g[r+x]-off-tpl[y*n+x];s+=d<0?-d:d}if(s>best)break}
+    if(s<best){best=s;bx=dx;by=dy}}
+  return{dx:bx,dy:by,score:best/(Math.ceil(n/2)**2)}}
+function place(x,y){const g=grab();if(!g)return;placed=true;px=x;py=y;if(!ph)ph=Math.min(innerHeight*.42,innerWidth*.95);
+  const [lx2,ly2]=toLow(x,y);tx=lx2;ty=ly2+P*0.6;tpl=cut(g,tx,ty);lost=0;vah.style.display="block";
+  const a=$("#aim");a.style.left=x+"px";a.style.top=y+"px";a.classList.remove("go");void a.offsetWidth;a.classList.add("go");
+  vah.animate([{transform:pos()+" scale(.1)",opacity:0},{transform:pos(),opacity:1}],{duration:500,easing:"cubic-bezier(.3,1.5,.5,1)"})}
+function pos(){const w=ph*400/984;return`translate(${px-w/2}px,${py-ph}px)`}
+function layout(){const w=ph*400/984;vah.style.width=w+"px";vah.style.height=ph+"px";vah.style.transform=pos()}
+function trackStep(){if(!placed||!tracking||!tpl||dragging)return;const g=grab();if(!g)return;const r=search(g);
+  if(r.score<26){tx+=r.dx;ty+=r.dy;lost=0;const [sx,sy]=toScr(tx,ty-P*0.6);px+=(sx-px)*.7;py+=(sy-py)*.7;
+    if(++frameN%20===0&&r.score<12){const nt=cut(g,tx,ty);if(nt)tpl=nt}}
+  else if(++lost>40){/* keep him where he is */}}
+
+/* ---------- gestures ---------- */
+let dragging=false,pts=new Map(),pinch0=0,ph0=0,dragOff=[0,0];
+$("#stage").addEventListener("pointerdown",e=>{if(!live)return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [a,b]=[...pts.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);ph0=ph;dragging=true}
+  else if(placed){const w=ph*400/984;if(Math.abs(e.clientX-px)<w*.7&&e.clientY>py-ph*1.05&&e.clientY<py+40){dragging=true;dragOff=[px-e.clientX,py-e.clientY]}}});
+addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);ph=Math.max(120,Math.min(innerHeight*1.2,ph0*d/pinch0));layout()}
+  else if(dragging&&pts.size===1){px=e.clientX+dragOff[0];py=e.clientY+dragOff[1];layout()}});
+const up=e=>{const was=pts.has(e.pointerId);pts.delete(e.pointerId);if(!was)return;
+  if(pts.size===0){if(!dragging&&!placed&&live){place(e.clientX,e.clientY);$("#hint").textContent=T[L].pinch;setTimeout(()=>$("#hint").hidden=true,3500);greet()}
+    else if(dragging&&placed){const g=grab();if(g){const [a,b]=toLow(px,py);tx=a;ty=b+P*.6;tpl=cut(g,tx,ty)||tpl}}dragging=false}};
+addEventListener("pointerup",up);addEventListener("pointercancel",up);
+$("#replace").addEventListener("click",()=>{placed=false;vah.style.display="none";$("#hint").hidden=false;$("#hint").textContent=T[L].tapCan});
+$("#track").addEventListener("click",()=>{tracking=!tracking;render();if(tracking&&placed){const g=grab();if(g){const [a,b]=toLow(px,py);tx=a;ty=b+P*.6;tpl=cut(g,tx,ty)}}});
+
+/* ---------- render loop ---------- */
+function frame(){
+  if(pend&&pend.readyState>=2&&!pend.seeking&&pend.currentTime>0.02){if(cur&&cur!==pend)cur.pause();cur=pend;pend=null}
+  if(gl&&cur&&cur.readyState>=2){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cur);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}catch(e){}}
+  trackStep();if(placed)layout();
+  requestAnimationFrame(frame)}
+
+/* ---------- game logic ---------- */
+let state="idle",energy=40,coffees=0,lastCoffee=0,combo=0,lastPunch=0,warned=false,live=false,busy=false,greeted=false;
+function playClip(k,st){state=st||k;const v=vids[k];if(pend&&pend!==v)pend.pause();v.currentTime=0;v.muted=!!CL[k].mute;const g=v.play();if(g&&g.catch)g.catch(()=>{v.muted=true;v.play().catch(()=>{})});pend=v}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function rest(){busy=false;energy<=0?playClip("sleep","sleep"):playClip("idle","idle")}
+function onEnd(k){if(CL[k].loop)return;if(cur!==vids[k]&&pend!==vids[k])return;if(k==="giveup"){$("#code").textContent="KALDI-"+Math.floor(1000+Math.random()*9000);$("#prize").classList.add("on")}rest()}
+function meter(){$("#meter").style.width=energy+"%"}
+function greet(){if(greeted)return;greeted=true;busy=true;playClip("hello","hello")}
+const act={
+  coffee(){const now=Date.now();coffees=now-lastCoffee<6000?coffees+1:1;lastCoffee=now;energy=Math.min(100,energy+34);warned=false;meter();busy=true;
+    if(coffees>=3){coffees=0;energy=100;meter();playClip("hyper","hyper")}else playClip(pick(["drinkA","drinkB"]),"drink")},
+  punch(){const now=Date.now();busy=true;
+    if(state==="sleep"||state==="sleepy"){combo=0;energy=Math.max(energy,20);meter();warned=false;playClip("wake","wake");return}
+    combo=now-lastPunch<3000?combo+1:1;lastPunch=now;const c=$("#combo");if(combo>=2){c.textContent="COMBO ×"+combo;c.classList.add("on");clearTimeout(c._t);c._t=setTimeout(()=>c.classList.remove("on"),1500)}
+    if(combo>=5){combo=0;playClip("giveup","giveup");return}
+    if(Math.random()<.88)playClip(pick(["hitA","hitB","dodge","duck","block"]),"hit");
+    else{playClip("counter","counter");setTimeout(()=>{const f=$("#fist");f.classList.remove("go");void f.getBoundingClientRect();f.classList.add("go");document.body.classList.remove("shake");void document.body.offsetWidth;document.body.classList.add("shake")},3300)}},
+  joke(){if(state==="sleep")return act.punch();busy=true;playClip(pick(["talk1","talk2","talk3"]),"talk")},
+  selfie(){const f=$("#flash");f.classList.remove("go");void f.offsetWidth;f.classList.add("go");
+    try{const W=innerWidth,H=innerHeight,sc=Math.min(2,devicePixelRatio||1),c=document.createElement("canvas");c.width=W*sc;c.height=H*sc;const x=c.getContext("2d");x.scale(sc,sc);
+      const m=map();x.drawImage(cam,m.ox,m.oy,cam.videoWidth*m.s,cam.videoHeight*m.s);
+      if(placed){const w=ph*400/984;x.drawImage(cv,px-w/2,py-ph,w,ph)}
+      x.fillStyle="rgba(0,0,0,.45)";x.fillRect(0,H-40,W,40);x.fillStyle="#fff";x.font="700 16px Oswald, sans-serif";x.fillText("KALDI DRINK × VAHAG",14,H-14);
+      const url=c.toDataURL("image/jpeg",.9);$("#shot").src=url;$("#save").href=url;setTimeout(()=>$("#photo").classList.add("on"),350)}catch(e){}}
+};
+document.querySelectorAll("#rail button").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();if(!live||!placed)return;act[b.dataset.a]()}));
+document.querySelectorAll("#rail,#tools").forEach(el=>el.addEventListener("pointerdown",e=>e.stopPropagation()));
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>b.closest(".ov").classList.remove("on")));
+setInterval(()=>{if(!live||busy||!placed)return;if(state==="idle"){energy=Math.max(0,energy-1);meter();if(energy<=18&&!warned){warned=true;busy=true;playClip("sleepy","sleepy")}else if(energy<=0)playClip("sleep","sleep")}},250);
+
+/* ---------- start ---------- */
+$("#go").addEventListener("click",async()=>{
+  const btn=$("#go");btn.disabled=true;btn.textContent=T[L].loading;
+  for(const k in vids){const v=vids[k];v.muted=true;const p=v.play();if(p&&p.then)p.then(()=>{if(v!==pend&&v!==cur)v.pause()}).catch(()=>{})}
+  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});cam.srcObject=s;await cam.play()}
+  catch(e){$("#err").hidden=false;$("#err").textContent=T[L].noCam;btn.disabled=false;btn.textContent=T[L].go;return}
+  playClip("idle","idle");
+  $("#start").classList.remove("on");["#hud","#rail","#tools"].forEach(s=>$(s).hidden=false);
+  $("#hint").hidden=false;$("#hint").textContent=T[L].tapCan;live=true;meter()});
+render();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
