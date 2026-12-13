@@ -117,7 +117,7 @@ if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compi
 
 /* ---------- placement + tracking ---------- */
 const cam=$("#cam"),vah=$("#vah");
-let placed=false,px=0,py=0,ph=0,rot=0,tracking=true,lastQR=0,qrSize=0,hMul=6.5,offU=[0,0],baseF=[0,0],qrN=0; /* feet position (screen px) and figure height */
+let placed=false,px=0,py=0,ph=0,rot=0,tracking=true,lastQR=0,qrSize=0,hMul=3.5,offU=[0,0],baseF=[0,0],qrN=0; /* feet position (screen px) and figure height */
 const lc=document.createElement("canvas"),lx=lc.getContext("2d",{willReadFrequently:true});
 let LW=160,LH=0,tpl=null,tx=0,ty=0,lost=0,frameN=0;
 const P=12,R=12; /* half patch, search radius (low-res px) */
@@ -132,7 +132,7 @@ function search(g){const n=2*P+1;let best=1e18,bx=0,by=0;const cx=Math.round(tx)
     let s=0;for(let y=0;y<n;y+=2){const r=(y0+y)*LW+x0;for(let x=0;x<n;x+=2){const d=g[r+x]-off-tpl[y*n+x];s+=d<0?-d:d}if(s>best)break}
     if(s<best){best=s;bx=dx;by=dy}}
   return{dx:bx,dy:by,score:best/(Math.ceil(n/2)**2)}}
-function place(x,y){$("#tap").classList.remove("on");const g=grab();if(!g){showErr("camera frame not ready, tap again");return}setTimeout(()=>{if(!drew)showErr("video not drawing: "+(cur?cur.readyState:"no clip")+" / "+(pend?pend.readyState:"-"))},3000);placed=true;px=x;py=y;if(!ph)ph=Math.min(innerHeight*.42,innerWidth*.95);
+function place(x,y){$("#tap").classList.remove("on");const g=grab();if(!g){showErr("camera frame not ready, tap again");return}setTimeout(()=>{if(!drew)showErr("video not drawing: "+(cur?cur.readyState:"no clip")+" / "+(pend?pend.readyState:"-"))},3000);placed=true;px=x;py=y;if(!ph)ph=Math.min(innerHeight*.26,innerWidth*.6);
   const [lx2,ly2]=toLow(x,y);tx=lx2;ty=ly2+P*0.6;tpl=cut(g,tx,ty);lost=0;vah.style.display="block";
   const a=$("#aim");a.style.left=x+"px";a.style.top=y+"px";a.classList.remove("go");void a.offsetWidth;a.classList.add("go");
   vah.animate([{transform:pos()+" scale(.1)",opacity:0},{transform:pos(),opacity:1}],{duration:500,easing:"cubic-bezier(.3,1.5,.5,1)"})}
@@ -169,7 +169,7 @@ async function qrStep(){if(!live||qrBusy||dragging||document.hidden)return;qrBus
 setInterval(qrStep,110);
 
 /* ---------- gestures ---------- */
-let dragging=false,pts=new Map(),pinch0=0,ph0=0,hMul0=6.5,dragOff=[0,0];
+let dragging=false,pts=new Map(),pinch0=0,ph0=0,hMul0=3.5,dragOff=[0,0];
 $("#stage").addEventListener("pointerdown",e=>{if(!live)return;pts.set(e.pointerId,[e.clientX,e.clientY]);
   if(pts.size===2){const [a,b]=[...pts.values()];pinch0=Math.hypot(a[0]-b[0],a[1]-b[1]);ph0=ph;hMul0=hMul;dragging=true}
   else if(placed){const w=ph*400/984;if(Math.abs(e.clientX-px)<w*.7&&e.clientY>py-ph*1.05&&e.clientY<py+40){dragging=true;dragOff=[px-e.clientX,py-e.clientY]}}});
@@ -180,7 +180,7 @@ const up=e=>{const was=pts.has(e.pointerId);pts.delete(e.pointerId);if(!was)retu
   if(pts.size===0){if(!dragging&&!placed&&live){place(e.clientX,e.clientY);$("#hint").textContent=T[L].pinch;setTimeout(()=>$("#hint").hidden=true,3500);greet()}
     else if(dragging&&placed){if(Date.now()-lastQR<1500&&qrSize){offU=[(px-baseF[0])/qrSize,(py-baseF[1])/qrSize]}const g=grab();if(g){const [a,b]=toLow(px,py);tx=a;ty=b+P*.6;tpl=cut(g,tx,ty)||tpl}}dragging=false}};
 addEventListener("pointerup",up);addEventListener("pointercancel",up);
-$("#replace").addEventListener("click",()=>{placed=false;offU=[0,0];hMul=6.5;rot=0;$("#tap").classList.add("on");vah.style.display="none";$("#hint").hidden=false;$("#hint").textContent=T[L].tapCan});
+$("#replace").addEventListener("click",()=>{placed=false;offU=[0,0];hMul=3.5;rot=0;$("#tap").classList.add("on");vah.style.display="none";$("#hint").hidden=false;$("#hint").textContent=T[L].tapCan});
 $("#track").addEventListener("click",()=>{tracking=!tracking;render();if(tracking&&placed){const g=grab();if(g){const [a,b]=toLow(px,py);tx=a;ty=b+P*.6;tpl=cut(g,tx,ty)}}});
 
 /* ---------- render loop ---------- */
