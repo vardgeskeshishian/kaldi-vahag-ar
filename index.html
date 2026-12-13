@@ -31,6 +31,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;color
 .hint{position:fixed;left:50%;top:calc(52px + env(safe-area-inset-top));translate:-50% 0;z-index:6;background:rgba(0,0,0,.6);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis;transition:opacity .3s}
 .hint[hidden]{display:block;opacity:0;pointer-events:none}
 .aim{position:fixed;width:64px;height:64px;margin:-32px 0 0 -32px;border:3px solid #4fe39a;border-radius:50%;pointer-events:none;opacity:0;z-index:4}
+.tap{position:fixed;left:50%;top:60%;width:84px;height:84px;margin:-42px 0 0 -42px;border:3px solid #4fe39a;border-radius:50%;pointer-events:none;z-index:4;animation:pulse 1.2s ease-in-out infinite;display:none}.tap.on{display:block}@keyframes pulse{50%{transform:scale(1.25);opacity:.4}}
 .aim.go{animation:aim .6s ease-out}@keyframes aim{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(1.4)}}
 .ov{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;pointer-events:none;transition:opacity .3s}
 .ov.on{opacity:1;pointer-events:auto}
@@ -61,7 +62,7 @@ body.shake #stage{animation:shake .45s}@keyframes shake{20%{translate:-10px 4px}
 <body>
 <video id="cam" playsinline webkit-playsinline muted autoplay></video>
 <div id="stage"><div id="vah"><canvas id="gl" width="400" height="984"></canvas><div id="shadow"></div></div></div>
-<div class="aim" id="aim"></div>
+<div class="aim" id="aim"></div><div class="tap" id="tap"></div>
 <div class="hud" id="hud" hidden><span data-t="energy"></span><div class="meter"><i id="meter"></i></div></div>
 <div class="hint" id="hint" hidden></div>
 <div class="combo" id="combo"></div>
@@ -99,12 +100,14 @@ document.querySelectorAll(".lang button").forEach(b=>b.addEventListener("click",
 
 /* ---------- clips ---------- */
 const CL={idle:{loop:1,mute:1},hello:{},talk1:{},talk2:{},talk3:{},drinkA:{},drinkB:{},hyper:{},sleepy:{},sleep:{loop:1},wake:{},hitA:{},hitB:{},dodge:{},duck:{},block:{},counter:{},giveup:{}};
-const vids={};
-for(const k in CL){const v=document.createElement("video");v.src="clips/"+k+".mp4";v.preload="auto";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.loop=!!CL[k].loop;v.muted=true;v.addEventListener("ended",()=>onEnd(k));vids[k]=v}
+const vids={},box=document.createElement("div");box.style.cssText="position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1";document.body.appendChild(box);
+for(const k in CL){const v=document.createElement("video");v.width=2;v.height=2;v.style.cssText="width:2px;height:2px";box.appendChild(v);v.addEventListener("error",()=>showErr("clip "+k+" failed to load"));v.src="clips/"+k+".mp4";v.preload="auto";v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.loop=!!CL[k].loop;v.muted=true;v.addEventListener("ended",()=>onEnd(k));vids[k]=v}
 
 /* ---------- WebGL alpha video ---------- */
 const cv=$("#gl"),gl=cv.getContext("webgl",{premultipliedAlpha:true,alpha:true,preserveDrawingBuffer:true});
-let cur=null,pend=null;
+let cur=null,pend=null,drew=false;
+function showErr(m){const h=document.querySelector("#hint");h.hidden=false;h.textContent=m;h.style.background="rgba(160,30,20,.85)"}
+window.addEventListener("error",e=>showErr("JS: "+e.message));
 if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};const p=gl.createProgram();
   gl.attachShader(p,sh(gl.VERTEX_SHADER,"attribute vec2 a;varying vec2 u;void main(){u=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}"));
   gl.attachShader(p,sh(gl.FRAGMENT_SHADER,"precision mediump float;varying vec2 u;uniform sampler2D t;void main(){vec3 c=texture2D(t,vec2(u.x,u.y*.5)).rgb;float al=texture2D(t,vec2(u.x,.5+u.y*.5)).r;al=smoothstep(.06,.94,al);gl_FragColor=vec4(c*al,al);}"));
@@ -129,7 +132,7 @@ function search(g){const n=2*P+1;let best=1e18,bx=0,by=0;const cx=Math.round(tx)
     let s=0;for(let y=0;y<n;y+=2){const r=(y0+y)*LW+x0;for(let x=0;x<n;x+=2){const d=g[r+x]-off-tpl[y*n+x];s+=d<0?-d:d}if(s>best)break}
     if(s<best){best=s;bx=dx;by=dy}}
   return{dx:bx,dy:by,score:best/(Math.ceil(n/2)**2)}}
-function place(x,y){const g=grab();if(!g)return;placed=true;px=x;py=y;if(!ph)ph=Math.min(innerHeight*.42,innerWidth*.95);
+function place(x,y){$("#tap").classList.remove("on");const g=grab();if(!g){showErr("camera frame not ready, tap again");return}setTimeout(()=>{if(!drew)showErr("video not drawing: "+(cur?cur.readyState:"no clip")+" / "+(pend?pend.readyState:"-"))},3000);placed=true;px=x;py=y;if(!ph)ph=Math.min(innerHeight*.42,innerWidth*.95);
   const [lx2,ly2]=toLow(x,y);tx=lx2;ty=ly2+P*0.6;tpl=cut(g,tx,ty);lost=0;vah.style.display="block";
   const a=$("#aim");a.style.left=x+"px";a.style.top=y+"px";a.classList.remove("go");void a.offsetWidth;a.classList.add("go");
   vah.animate([{transform:pos()+" scale(.1)",opacity:0},{transform:pos(),opacity:1}],{duration:500,easing:"cubic-bezier(.3,1.5,.5,1)"})}
@@ -152,13 +155,13 @@ const up=e=>{const was=pts.has(e.pointerId);pts.delete(e.pointerId);if(!was)retu
   if(pts.size===0){if(!dragging&&!placed&&live){place(e.clientX,e.clientY);$("#hint").textContent=T[L].pinch;setTimeout(()=>$("#hint").hidden=true,3500);greet()}
     else if(dragging&&placed){const g=grab();if(g){const [a,b]=toLow(px,py);tx=a;ty=b+P*.6;tpl=cut(g,tx,ty)||tpl}}dragging=false}};
 addEventListener("pointerup",up);addEventListener("pointercancel",up);
-$("#replace").addEventListener("click",()=>{placed=false;vah.style.display="none";$("#hint").hidden=false;$("#hint").textContent=T[L].tapCan});
+$("#replace").addEventListener("click",()=>{placed=false;$("#tap").classList.add("on");vah.style.display="none";$("#hint").hidden=false;$("#hint").textContent=T[L].tapCan});
 $("#track").addEventListener("click",()=>{tracking=!tracking;render();if(tracking&&placed){const g=grab();if(g){const [a,b]=toLow(px,py);tx=a;ty=b+P*.6;tpl=cut(g,tx,ty)}}});
 
 /* ---------- render loop ---------- */
 function frame(){
   if(pend&&pend.readyState>=2&&!pend.seeking&&pend.currentTime>0.02){if(cur&&cur!==pend)cur.pause();cur=pend;pend=null}
-  if(gl&&cur&&cur.readyState>=2){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cur);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}catch(e){}}
+  if(gl&&cur&&cur.readyState>=2){try{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,cur);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drew=true}catch(e){showErr("GL: "+e.message)}}
   trackStep();if(placed)layout();
   requestAnimationFrame(frame)}
 
@@ -195,12 +198,13 @@ setInterval(()=>{if(!live||busy||!placed)return;if(state==="idle"){energy=Math.m
 /* ---------- start ---------- */
 $("#go").addEventListener("click",async()=>{
   const btn=$("#go");btn.disabled=true;btn.textContent=T[L].loading;
-  for(const k in vids){const v=vids[k];v.muted=true;const p=v.play();if(p&&p.then)p.then(()=>{if(v!==pend&&v!==cur)v.pause()}).catch(()=>{})}
+  for(const k of ["idle","hello"]){const v=vids[k];v.muted=true;const p=v.play();if(p&&p.then)p.then(()=>{if(v!==pend&&v!==cur)v.pause()}).catch(()=>{})}
+  for(const k in vids)try{vids[k].load()}catch(e){}
   try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false});cam.srcObject=s;await cam.play()}
   catch(e){$("#err").hidden=false;$("#err").textContent=T[L].noCam;btn.disabled=false;btn.textContent=T[L].go;return}
   playClip("idle","idle");
   $("#start").classList.remove("on");["#hud","#rail","#tools"].forEach(s=>$(s).hidden=false);
-  $("#hint").hidden=false;$("#hint").textContent=T[L].tapCan;live=true;meter()});
+  $("#hint").hidden=false;$("#hint").textContent=T[L].tapCan;$("#tap").classList.add("on");live=true;meter()});
 render();requestAnimationFrame(frame);
 }
 </script>
